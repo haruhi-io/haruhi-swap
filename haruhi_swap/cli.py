@@ -18,6 +18,7 @@ import argparse
 import json
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 import httpx
@@ -232,6 +233,16 @@ def buyer_check(a: argparse.Namespace) -> None:
     sent = json.loads(Path(a.terms).read_text())
     sent = sent.get("send_to_buyer", sent)
     terms = SwapTerms(**sent["terms"])
+    path = _state_path(terms.swap_id, "buyer")
+    if path.exists():
+        old = json.loads(path.read_text(encoding="utf-8"))
+        if old.get("btc_address"):
+            # A new run picks a new locktime, so a new lock address and script, and drops the
+            # funding record: BTC already sent to the old address could then be neither refunded
+            # nor traced to the seller's claim by this tool.
+            raise SystemExit(f"buyer-check already ran for swap {terms.swap_id}: fund (or keep using) "
+                             f"{old['btc_address']} with locktime {old['locktime']}. "
+                             f"Its state is in {path}; do not delete it once BTC is sent.")
     lock = _chain(a.chain, f"/htlc/{a.lock_id}")
     height = _height(a.chain)
     try:
@@ -318,8 +329,12 @@ def seller_claim_btc(a: argparse.Namespace) -> None:
     st.update(revealed=True, claim=claim)
     _save(st)
     print(json.dumps({"broadcast": es.broadcast(raw), "to": a.to, "fee_rate": rate}, indent=2))
-    print("Secret is now public on Bitcoin; the buyer can claim the HRH. If the claim is not confirmed "
-          "well before the locktime, run seller-claim-btc again to bump its fee.", file=sys.stderr)
+    refund_from = datetime.fromtimestamp(st["locktime"] + 3600, timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    print("Secret is now public on Bitcoin; the buyer can claim the HRH. Stay until this claim has a "
+          f"confirmation. The buyer can refund the BTC once Bitcoin's median time passes the locktime "
+          f"{st['locktime']} (about {refund_from}), and that refund can replace an unconfirmed claim. "
+          "Until then, if the claim is still unconfirmed, run seller-claim-btc again to bump its fee.",
+          file=sys.stderr)
 
 
 def buyer_refund_btc(a: argparse.Namespace) -> None:

@@ -117,13 +117,29 @@ class ProtocolTests(unittest.TestCase):
             with self.subTest(name), self.assertRaises(SwapCheckFailed):
                 check_buyer_btc_lock(self.t, **{**ok, **change})
 
-    def test_seller_keeps_two_hours_before_the_refund(self) -> None:
-        # Median time trails the clock by ~1 h; at 1.5 h before the locktime a
-        # low-fee claim could still be outrun by the refund.
-        now = time.time()
-        with self.assertRaises(SwapCheckFailed):
+    def test_seller_keeps_three_hours_before_the_refund(self) -> None:
+        # Median time trails the clock by ~1 h, so 3 h before the locktime leaves the
+        # claim ~4 h (~24 blocks) to confirm before the refund can replace it. The
+        # buyer picks the locktime, so this is the seller's only timing check.
+        now = float(int(time.time()))
+
+        def check(hours_left: float) -> None:
             check_buyer_btc_lock(self.t, funded_sats=50_000, confirmations=3, script_matches=True,
-                                 locktime=int(now + 1.5 * 3600), pouw_lock=self.lock(), current_height=100, now=now)
+                                 locktime=int(now + hours_left * 3600), pouw_lock=self.lock(),
+                                 current_height=100, now=now)
+
+        check(3)
+        for hours_left in (2.99, 2.5, 2):
+            with self.subTest(hours_left), self.assertRaises(SwapCheckFailed):
+                check(hours_left)
+
+    def test_btc_timeout_is_at_least_five_hours(self) -> None:
+        # Below 5 h the 3 h claim margin leaves too little time to confirm the funding and reveal.
+        check_seller_lock(terms(self.seller, self.buyer, self.h, btc_timeout_s=5 * 3600),
+                          self.lock(expiry_height=10**6), 100)
+        with self.assertRaisesRegex(SwapCheckFailed, "at least 5 h"):
+            check_seller_lock(terms(self.seller, self.buyer, self.h, btc_timeout_s=5 * 3600 - 1),
+                              self.lock(expiry_height=10**6), 100)
 
     def test_buyer_claim_checks_secret(self) -> None:
         self.assertEqual(check_can_claim_pouw(self.t, self.lock(), self.secret, 100), [])

@@ -664,7 +664,7 @@ class TestFunding(RegtestCase):
 
         lt = int(self.mtp()) + 3600
         s = self.htlc(lt, sats=100_000)
-        self.set_mtp(lt + 3 * 3600)  # past the CLI's tip_time >= locktime + 2 h guard as well
+        self.set_mtp(lt + 3 * 3600)  # well past the CLI's refund gate (median time > locktime)
         a_priv, a_pub, a_addr = self.wallet_key()
         a_utxo = self.pay_to(a_addr, 50_000, confirm=1)
         inject = btc_sign.build_funding([a_utxo], a_priv, s["address"], 1_000, a_addr, fee_rate=1.0)

@@ -41,12 +41,18 @@ SWAP_FEE_ATOMS = 1000  # what the swap tool pays for each HRH lock, claim, refun
 _SWAP_ID = re.compile(r"[0-9a-f]{16}")  # seller-start makes token_hex(8)
 
 # Margins. A block lasts >= 1 minute, so block counts are lower bounds on time.
-BTC_TIMEOUT_MIN_S = 3 * 3600  # buyer's BTC lock lasts at least 3 h
+# Buyer's BTC lock lasts at least 5 h: the 3 h claim margin plus time for the
+# funding to confirm and for the seller to check it and reveal.
+BTC_TIMEOUT_MIN_S = 5 * 3600
 SAFETY_MARGIN_MIN = 6 * 60  # HRH lock must outlive the BTC lock by >= 6 h
-# Seller reveals no later than 2 h before T. Bitcoin's median time trails the
-# clock by about 1 h, so a claim sent at the deadline has ~3 h (~18 blocks)
+# Seller reveals no later than 3 h before T. Bitcoin's median time trails the
+# clock by about 1 h, so a claim sent at the deadline has ~4 h (~24 blocks)
 # to confirm, with fee bumps (see check_claim_bump), before the buyer can refund.
-SELLER_CLAIM_MARGIN_S = 2 * 3600
+# Once the refund is valid it can replace an unconfirmed claim (full RBF), and
+# the buyer already has the secret, so this margin is the seller's protection
+# while they are not watching. It is also the only timing check on the reveal:
+# the buyer picks T, and nothing ties T to the agreed btc_timeout_s.
+SELLER_CLAIM_MARGIN_S = 3 * 3600
 BUYER_CLAIM_MARGIN_BLOCKS = 60  # buyer claims HRH no later than 60 blocks before E
 MIN_BTC_CONFIRMATIONS = 2
 MIN_POUW_CONFIRMATIONS = 1

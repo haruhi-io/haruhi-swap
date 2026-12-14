@@ -230,6 +230,19 @@ class BuyerCheckTests(CliCase):
         with self.assertRaisesRegex(SystemExit, "not one of yours"):
             self.run_check(buyer_btc_pubkey="03" + "33" * 32)
 
+    def test_a_second_run_keeps_the_first_lock_address(self) -> None:
+        # A re-run would pick a new locktime (a new address and script) and drop the
+        # funding record, stranding BTC already sent to the first address.
+        self.run_check()
+        path = cli._state_path("0123456789abcdef", "buyer")
+        first = json.loads(path.read_text())
+        first["funding"] = [{"txid": "aa" * 32, "vout": 0}]
+        path.write_text(json.dumps(first))
+        with mock.patch.object(cli.time, "time", return_value=self.now + 600), \
+                self.assertRaisesRegex(SystemExit, "already ran"):
+            self.run_check()
+        self.assertEqual(json.loads(path.read_text()), first)
+
 
 if __name__ == "__main__":
     unittest.main()
