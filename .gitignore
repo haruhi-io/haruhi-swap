@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+# swap state (holds secrets and one-time BTC keys), wallets, Bitcoin Core
+data/
+tools/
+wallet.json
+*.wallet.json
