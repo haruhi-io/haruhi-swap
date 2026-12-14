@@ -4,7 +4,7 @@
 
 **Commit:** `760c9ae` (pinned; please review exactly this commit, and quote line numbers from it).
 
-> Kept as sent. The haruhi-coin-frontier history was later rewritten: `760c9ae` no longer exists (the review record's zip SHA-256 identifies the code), and round 1's fixes, `ccf2737` below, are now `5b09cd0`.
+> Kept as sent. The haruhi-coin-frontier history was later rewritten: `760c9ae` is now `96de0a7`, and round 1's fixes, `ccf2737` below, are now `5b09cd0`.
 
 ## The question
 
