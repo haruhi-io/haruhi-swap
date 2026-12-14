@@ -49,7 +49,10 @@ def mine_btc(n: int) -> None:
 
 def mine_pouw() -> None:
     h0 = httpx.get(f"{CHAIN}/health").json()["height"]
-    subprocess.run([sys.executable, "scripts/testnet.py", "check"], cwd=FRONTIER, capture_output=True, timeout=300)
+    run = subprocess.run([sys.executable, "scripts/testnet.py", "check"], cwd=FRONTIER,
+                         capture_output=True, text=True, timeout=300)
+    if run.returncode:
+        print("    !! testnet check failed, so no HRH block:", (run.stdout + run.stderr).strip().splitlines()[-1:])
     t = time.time()
     while httpx.get(f"{CHAIN}/health").json()["height"] == h0 and time.time() - t < 90:
         time.sleep(1)
@@ -76,7 +79,10 @@ def main() -> int:
 
     from haruhi_wallet.store import WalletStore
 
-    buyer_pouw = WalletStore(W).get(label="swapbuyer").address
+    store = WalletStore(W)
+    if "swapbuyer" not in {a.label for a in store.accounts}:
+        store.create("swapbuyer")  # first run on a fresh testnet
+    buyer_pouw = store.get(label="swapbuyer").address
     key = json.loads(swap("btc-key", "--network", "regtest"))
     print(f"[0] buyer  one-time BTC key; funding address {key['funding_address'][:24]}...")
     wallet("sendtoaddress", key["funding_address"], 0.01)

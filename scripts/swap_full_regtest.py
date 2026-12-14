@@ -6,7 +6,7 @@ BTC data source differs (Bitcoin Core RPC instead of an Esplora API).
 Needs: the HRH testnet running from a haruhi-coin-frontier checkout
 (`python scripts/testnet.py up` there; set HARUHI_FRONTIER if it isn't at
 ../haruhi-coin-frontier) and a regtest bitcoind (see scripts/swap_regtest.py). Seller = testnet wallet label "miner",
-buyer = label "swapbuyer".
+buyer = label "swapbuyer" (created on first run).
 """
 
 from __future__ import annotations
@@ -55,8 +55,10 @@ def height() -> int:
 def mine_pouw_block() -> int:
     """HRH blocks need useful work: run one paid AI request through the testnet."""
     h0 = height()
-    subprocess.run([sys.executable, str(FRONTIER / "scripts" / "testnet.py"), "check"], cwd=FRONTIER,
-                   capture_output=True, text=True, timeout=300)
+    run = subprocess.run([sys.executable, str(FRONTIER / "scripts" / "testnet.py"), "check"], cwd=FRONTIER,
+                         capture_output=True, text=True, timeout=300)
+    if run.returncode:
+        print("    !! testnet check failed, so no HRH block:", (run.stdout + run.stderr).strip().splitlines()[-1:])
     deadline = time.time() + 90
     while height() == h0 and time.time() < deadline:
         time.sleep(1)
@@ -73,6 +75,8 @@ def main() -> int:
         raise SystemExit("refusing: not a regtest node")
     w, mine_to = setup_wallet()
     store = WalletStore(WALLET)
+    if "swapbuyer" not in {a.label for a in store.accounts}:
+        store.create("swapbuyer")
     seller, buyer = store.get(label="miner").address, store.get(label="swapbuyer").address
     seller_btc_priv, seller_btc_pub = btc_sign.new_key()
     buyer_btc_priv, buyer_btc_pub = btc_sign.new_key()

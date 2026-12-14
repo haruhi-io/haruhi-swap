@@ -118,8 +118,8 @@ Test scripts (all need `bitcoin_core.py start regtest`; the two full swaps also 
 | Script | What it proves | Last result |
 |---|---|---|
 | `scripts/swap_regtest.py` | Bitcoin Core accepts our claim, refund and funding; rejects wrong secret, wrong key, early refund, backdated locktime | 7/7, 2026-11-14 |
-| `scripts/swap_full_regtest.py` | Full Haruhi ↔ BTC swap with protocol checks | passed (in haruhi-coin-frontier, before the board step was removed and the move; not rerun since) |
-| `scripts/swap_cli_regtest.py` | The same swap through the real `haruhi-swap` commands, BTC data from your own node | passed (in haruhi-coin-frontier, before the move; not rerun since) |
+| `scripts/swap_full_regtest.py` | Full Haruhi ↔ BTC swap with protocol checks | passed 2026-12-14 against a fresh local testnet |
+| `scripts/swap_cli_regtest.py` | The same swap through the real `haruhi-swap` commands, BTC data from your own node | passed 2026-12-14 against a fresh local testnet |
 
 
 ## Tests
