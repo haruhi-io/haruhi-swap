@@ -23,7 +23,7 @@ from pathlib import Path
 
 import httpx
 
-from haruhi_swap import btc
+from haruhi_swap import btc, statefile
 from haruhi_swap.protocol import (
     SwapCheckFailed,
     SwapTerms,
@@ -69,7 +69,21 @@ def _load(swap_id: str, role: str) -> dict:
     path = _state_path(swap_id, role)
     if not path.exists():
         raise SystemExit(f"no {role} state for swap {swap_id} at {path}")
-    return json.loads(path.read_text(encoding="utf-8"))
+    return _read(path)
+
+
+def _read(path: Path) -> dict:
+    try:
+        return statefile.read(path)
+    except statefile.KeyfileError as exc:
+        raise SystemExit(str(exc)) from exc
+
+
+def _write(path: Path, content: dict, btc_network: str | None) -> None:
+    try:
+        statefile.write(path, content, btc_network=btc_network)
+    except statefile.KeyfileError as exc:
+        raise SystemExit(str(exc)) from exc
 
 
 def _save(state: dict) -> None:
@@ -77,11 +91,11 @@ def _save(state: dict) -> None:
     SWAPS.mkdir(parents=True, exist_ok=True)
     path = _state_path(state["terms"]["swap_id"], state["role"])
     if path.exists():
-        old = json.loads(path.read_text(encoding="utf-8"))
+        old = _read(path)
         for secret_field in ("secret_hex", "seller_btc_priv_hex"):
             if old.get(secret_field) and state.get(secret_field) != old[secret_field]:
                 raise SystemExit(f"refusing to overwrite {secret_field} in {path}")
-    path.write_text(json.dumps(state, indent=2), encoding="utf-8")
+    _write(path, state, state["terms"].get("btc_network"))
 
 
 KEYS = SWAPS / "keys"
@@ -106,7 +120,7 @@ def btc_key(a: argparse.Namespace) -> None:
     priv, pub = new_key()
     KEYS.mkdir(parents=True, exist_ok=True)
     path = KEYS / f"{pub}.json"
-    path.write_text(json.dumps({"priv_hex": priv, "pub_hex": pub}), encoding="utf-8")
+    _write(path, {"priv_hex": priv, "pub_hex": pub}, a.network)
     print(json.dumps({"pubkey": pub, "funding_address": p2wpkh_address(pub, a.network)}, indent=2))
     print(f"private key saved to {path}; keep it until the swap is finished", file=sys.stderr)
 
@@ -142,7 +156,7 @@ def _key_for(pub: str) -> str:
     path = KEYS / f"{pub}.json"
     if not path.exists():
         raise SystemExit(f"no private key for BTC pubkey {pub} in {KEYS}")
-    return json.loads(path.read_text(encoding="utf-8"))["priv_hex"]
+    return _read(path)["priv_hex"]
 
 
 def _refund_utxos(network: str, address: str):
@@ -235,7 +249,7 @@ def buyer_check(a: argparse.Namespace) -> None:
     terms = SwapTerms(**sent["terms"])
     path = _state_path(terms.swap_id, "buyer")
     if path.exists():
-        old = json.loads(path.read_text(encoding="utf-8"))
+        old = _read(path)
         if old.get("btc_address"):
             # A new run picks a new locktime, so a new lock address and script, and drops the
             # funding record: BTC already sent to the old address could then be neither refunded
@@ -425,6 +439,21 @@ def seller_refund(a: argparse.Namespace) -> None:
     print(json.dumps(_chain(a.chain, "/htlc/refund", refund.model_dump()), indent=2))
 
 
+def encrypt(a: argparse.Namespace) -> None:
+    """Encrypt every swap state and BTC key file, or change their passphrase."""
+    new = None
+    if a.new_passphrase_file:
+        new = Path(a.new_passphrase_file).read_text(encoding="utf-8").rstrip("\r\n")
+    try:
+        written = statefile.encrypt_all(SWAPS, new)
+    except statefile.KeyfileError as exc:
+        raise SystemExit(str(exc)) from exc
+    for path in written:
+        print(f"encrypted {path}")
+    print(f"{len(written)} file(s) written. Keep the passphrase offline: without it these swaps can't be "
+          "claimed or refunded.", file=sys.stderr)
+
+
 def main() -> None:
     p = argparse.ArgumentParser(prog="haruhi-swap", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -488,6 +517,10 @@ def main() -> None:
     r = sub.add_parser("seller-refund")
     r.add_argument("--swap-id", required=True)
     r.set_defaults(fn=seller_refund)
+
+    e = sub.add_parser("encrypt", help=f"encrypt the files in {SWAPS} (secrets, one-time BTC keys)")
+    e.add_argument("--new-passphrase-file", default="", help="re-encrypt every file with the passphrase in this file")
+    e.set_defaults(fn=encrypt)
 
     a = p.parse_args()
     a.fn(a)

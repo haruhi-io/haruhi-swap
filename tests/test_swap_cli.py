@@ -54,7 +54,7 @@ class CliCase(unittest.TestCase):
         return argparse.Namespace(**{**base, **kw})
 
     def state(self, role: str) -> dict:
-        return json.loads(cli._state_path("s1", role).read_text())
+        return cli._load("s1", role)  # plaintext or sealed
 
 
 @unittest.skipUnless(HAVE_EMBIT, "embit not installed (pip install .)")

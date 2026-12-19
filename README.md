@@ -22,6 +22,11 @@ An encrypted wallet (`haruhi-wallet encrypt`) works too: you're asked for its
 passphrase, or it's read from the file named in `HARUHI_PASSPHRASE_FILE`.
 Swap state, including your secret and one-time BTC keys, is saved under
 `data/swaps/` in the folder you run from: back it up until the swap settles.
+With a passphrase (the same `HARUHI_PASSPHRASE_FILE` or prompt as the wallet),
+these files are written encrypted; on Bitcoin mainnet or Haruhi mainnet they
+must be. `haruhi-swap encrypt` encrypts the ones already there
+(`--new-passphrase-file F` changes the passphrase). Keep the passphrase with
+the backup: without it a swap can't be claimed or refunded.
 The on-chain half (locks, claims, refunds, releases) is part of Haruhi's
 consensus rules, in Haruhi's node software (haruhi-coin-frontier, not public yet:
 `wallet/htlc.py`, `chain/node.py`). `haruhi_swap/htlc.py` is the client's copy
