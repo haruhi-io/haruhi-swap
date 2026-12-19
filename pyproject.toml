@@ -11,7 +11,7 @@ license = "Apache-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
 dependencies = [
-    "haruhi-wallet @ git+https://github.com/haruhi-io/haruhi-wallet@v0.4.0",
+    "haruhi-wallet @ git+https://github.com/haruhi-io/haruhi-wallet@v0.5.0",
     "embit==0.8.0",
     "httpx>=0.27.0",
     "pydantic>=2.9.0",

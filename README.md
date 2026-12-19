@@ -12,12 +12,14 @@ The two sides find each other and agree the terms (amounts, addresses, BTC publi
 
 ```
 git clone https://github.com/haruhi-io/haruhi-swap && cd haruhi-swap
-pip install .            # Python 3.10+; pulls haruhi-wallet 0.4.0 and embit 0.8.0
+pip install .            # Python 3.10+; pulls haruhi-wallet 0.5.0 and embit 0.8.0
 haruhi-swap --help
 ```
 
 Your HRH keys come from [haruhi-wallet](https://github.com/haruhi-io/haruhi-wallet)
 (`--wallet`, default `~/.haruhi/wallet.json`; `--label` picks the account).
+An encrypted wallet (`haruhi-wallet encrypt`) works too: you're asked for its
+passphrase, or it's read from the file named in `HARUHI_PASSPHRASE_FILE`.
 Swap state, including your secret and one-time BTC keys, is saved under
 `data/swaps/` in the folder you run from: back it up until the swap settles.
 The on-chain half (locks, claims, refunds, releases) is part of Haruhi's
