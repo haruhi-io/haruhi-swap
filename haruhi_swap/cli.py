@@ -46,7 +46,6 @@ from haruhi_wallet.cli import DEFAULT_WALLET_PATH
 from haruhi_wallet.store import WalletStore
 
 SWAPS = Path("data/swaps")
-FEE = SWAP_FEE_ATOMS
 
 
 def _chain(url: str, path: str, payload: dict | None = None) -> dict:
@@ -55,6 +54,12 @@ def _chain(url: str, path: str, payload: dict | None = None) -> dict:
         if r.status_code >= 400:
             raise SystemExit(f"chain refused ({r.status_code}): {r.text}")
         return r.json()
+
+
+def _fee(url: str) -> int:
+    """What a lock, claim, refund or release has to pay, asked of the chain."""
+    pending = _chain(url, "/work/pending")
+    return int(pending.get("transfer_fee_atoms") or pending.get("min_tx_fee_atoms") or SWAP_FEE_ATOMS)
 
 
 def _height(url: str) -> int:
@@ -211,13 +216,14 @@ def seller_start(a: argparse.Namespace) -> None:
         btc_timeout_s=a.btc_timeout_h * 3600,
         btc_network=a.btc_network,
     )
-    validate_terms(terms)
+    fee = _fee(a.chain)
+    validate_terms(terms, fee)
     height = _height(a.chain)
     expiry = seller_lock_expiry(terms, height)
     nonce = _chain(a.chain, f"/wallet/nonce/{seller.address}")["next_nonce"]
     lock = build_lock(
         keypair=store.keypair(a.label), from_address=seller.address, to_address=terms.buyer_pouw,
-        atoms=terms.pouw_atoms, hash_hex=h, expiry_height=expiry, nonce=nonce, fee_atoms=FEE,
+        atoms=terms.pouw_atoms, hash_hex=h, expiry_height=expiry, nonce=nonce, fee_atoms=fee,
     )
     _chain(a.chain, "/htlc/lock", lock.model_dump())
     _save({"role": "seller", "terms": terms.to_dict(), "secret_hex": secret.hex(), "lock_id": lock.txid,
@@ -258,9 +264,9 @@ def buyer_check(a: argparse.Namespace) -> None:
                              f"{old['btc_address']} with locktime {old['locktime']}. "
                              f"Its state is in {path}; do not delete it once BTC is sent.")
     lock = _chain(a.chain, f"/htlc/{a.lock_id}")
-    height = _height(a.chain)
+    height, fee = _height(a.chain), _fee(a.chain)
     try:
-        check_seller_lock(terms, lock, height)
+        check_seller_lock(terms, lock, height, fee)
         _check_terms_are_mine(terms, a.wallet, a.label)
     except SwapCheckFailed as exc:
         raise SystemExit(f"DO NOT FUND BTC: {exc}") from exc
@@ -401,7 +407,7 @@ def buyer_claim(a: argparse.Namespace) -> None:
     except SwapCheckFailed as exc:
         raise SystemExit(str(exc)) from exc
     store = WalletStore(a.wallet)
-    claim = build_claim(keypair=store.keypair(a.label), lock_id=st["lock_id"], preimage=secret, fee_atoms=FEE)
+    claim = build_claim(keypair=store.keypair(a.label), lock_id=st["lock_id"], preimage=secret, fee_atoms=_fee(a.chain))
     print(json.dumps(_chain(a.chain, "/htlc/claim", claim.model_dump()), indent=2))
 
 
@@ -422,7 +428,7 @@ def buyer_release(a: argparse.Namespace) -> None:
     except SwapCheckFailed as exc:
         raise SystemExit(f"NOT RELEASING: {exc}") from exc
     store = WalletStore(a.wallet)
-    rel = build_release(keypair=store.keypair(a.label), lock_id=lock_id, fee_atoms=FEE)
+    rel = build_release(keypair=store.keypair(a.label), lock_id=lock_id, fee_atoms=_fee(a.chain))
     print(json.dumps(_chain(a.chain, "/htlc/release", rel.model_dump()), indent=2))
     print(f"{lock['atoms'] / 1e8:g} HRH return to the seller in the next block.", file=sys.stderr)
 
@@ -435,7 +441,7 @@ def seller_refund(a: argparse.Namespace) -> None:
     except SwapCheckFailed as exc:
         raise SystemExit(str(exc)) from exc
     store = WalletStore(a.wallet)
-    refund = build_refund(keypair=store.keypair(a.label), lock_id=st["lock_id"], fee_atoms=FEE)
+    refund = build_refund(keypair=store.keypair(a.label), lock_id=st["lock_id"], fee_atoms=_fee(a.chain))
     print(json.dumps(_chain(a.chain, "/htlc/refund", refund.model_dump()), indent=2))
 
 

@@ -37,7 +37,7 @@ from haruhi_swap.btc import HRP as BTC_NETWORKS
 from haruhi_wallet.address import is_valid_address
 from haruhi_swap.htlc import is_lower_hex32
 
-SWAP_FEE_ATOMS = 1000  # what the swap tool pays for each HRH lock, claim, refund or release
+SWAP_FEE_ATOMS = 1000  # for each HRH lock, claim, refund or release, on a chain that doesn't state a fee
 _SWAP_ID = re.compile(r"[0-9a-f]{16}")  # seller-start makes token_hex(8)
 
 # Margins. A block lasts >= 1 minute, so block counts are lower bounds on time.
@@ -90,15 +90,15 @@ def new_secret() -> tuple[bytes, str]:
     return s, hashlib.sha256(s).hexdigest()
 
 
-def validate_terms(t: SwapTerms) -> None:
+def validate_terms(t: SwapTerms, fee_atoms: int = SWAP_FEE_ATOMS) -> None:
     if not isinstance(t.swap_id, str) or not _SWAP_ID.fullmatch(t.swap_id):
         # It names the state file: anything but 16 hex digits could point outside the swaps folder.
         raise SwapCheckFailed("swap_id must be 16 lowercase hex digits")
     if t.btc_network not in BTC_NETWORKS:
         raise SwapCheckFailed(f"unknown BTC network {t.btc_network!r}")
-    if t.pouw_atoms <= SWAP_FEE_ATOMS or t.btc_sats <= 0:
+    if t.pouw_atoms <= fee_atoms or t.btc_sats <= 0:
         # The buyer's claim pays a fee out of the lock and must leave something.
-        raise SwapCheckFailed(f"HRH amount must be more than {SWAP_FEE_ATOMS} atoms and BTC amount positive")
+        raise SwapCheckFailed(f"HRH amount must be more than {fee_atoms} atoms and BTC amount positive")
     if t.btc_sats < 10_000:
         raise SwapCheckFailed("BTC amount below 10,000 sats is uneconomic after Bitcoin fees")
     if t.btc_timeout_s < BTC_TIMEOUT_MIN_S:
@@ -133,9 +133,9 @@ def seller_lock_expiry(t: SwapTerms, current_height: int) -> int:
 # ---------------------------------------------------------------- step 2
 
 
-def check_seller_lock(t: SwapTerms, lock: dict, current_height: int) -> None:
+def check_seller_lock(t: SwapTerms, lock: dict, current_height: int, fee_atoms: int = SWAP_FEE_ATOMS) -> None:
     """BUYER, before funding BTC. `lock` = GET /htlc/{lock_id} from the chain."""
-    validate_terms(t)
+    validate_terms(t, fee_atoms)
     if not lock.get("confirmed"):
         raise SwapCheckFailed("seller's HRH lock is not in a block yet; wait")
     if current_height - int(lock["locked_height"]) + 1 < MIN_POUW_CONFIRMATIONS:

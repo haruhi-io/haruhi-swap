@@ -244,5 +244,29 @@ class BuyerCheckTests(CliCase):
         self.assertEqual(json.loads(path.read_text()), first)
 
 
+class FeeTests(unittest.TestCase):
+    """What a swap transaction pays comes from the chain, which refuses less."""
+
+    def fee(self, pending: dict) -> int:
+        with mock.patch.object(cli, "_chain", lambda _url, path: pending if path == "/work/pending" else None):
+            return cli._fee("http://hrh")
+
+    def test_the_fee_is_what_the_chain_asks(self) -> None:
+        self.assertEqual(self.fee({"transfer_fee_atoms": 1_200_000, "min_tx_fee_atoms": 1000}), 1_200_000)
+
+    def test_an_older_chain_without_fees_by_size(self) -> None:
+        self.assertEqual(self.fee({"min_tx_fee_atoms": 1000}), 1000)
+        self.assertEqual(self.fee({}), 1000)
+
+    def test_an_amount_the_claim_fee_would_eat_is_refused(self) -> None:
+        from haruhi_swap.protocol import SwapCheckFailed, SwapTerms, validate_terms
+
+        terms = SwapTerms(swap_id="0" * 16, pouw_atoms=1_200_000, btc_sats=50_000, seller_pouw="a", buyer_pouw="b",
+                          seller_btc_pubkey="02" + "11" * 32, buyer_btc_pubkey="02" + "22" * 32, hash_hex="ab" * 32,
+                          btc_timeout_s=6 * 3600, btc_network="signet")
+        with self.assertRaisesRegex(SwapCheckFailed, "more than 1200000"):
+            validate_terms(terms, 1_200_000)
+
+
 if __name__ == "__main__":
     unittest.main()
