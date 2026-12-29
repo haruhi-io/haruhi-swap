@@ -12,7 +12,7 @@ The two sides find each other and agree the terms (amounts, addresses, BTC publi
 
 ```
 git clone https://github.com/haruhi-io/haruhi-swap && cd haruhi-swap
-pip install .            # Python 3.10+; pulls haruhi-wallet 0.5.0 and embit 0.8.0
+pip install .            # Python 3.10+; pulls haruhi-wallet 0.7.0 and embit 0.8.0
 haruhi-swap --help
 ```
 
@@ -28,8 +28,8 @@ must be. `haruhi-swap encrypt` encrypts the ones already there
 (`--new-passphrase-file F` changes the passphrase). Keep the passphrase with
 the backup: without it a swap can't be claimed or refunded.
 The on-chain half (locks, claims, refunds, releases) is part of Haruhi's
-consensus rules, in Haruhi's node software (haruhi-coin-frontier, not public yet:
-`wallet/htlc.py`, `chain/node.py`). `haruhi_swap/htlc.py` is the client's copy
+consensus rules, in Haruhi's node software
+([haruhi-node](https://github.com/haruhi-io/haruhi-node): `wallet/htlc.py`, `chain/node.py`). `haruhi_swap/htlc.py` is the client's copy
 of the transaction builders and must stay byte-for-byte compatible with it.
 
 ## How it works

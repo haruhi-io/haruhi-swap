@@ -4,14 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "haruhi-swap"
-version = "0.1.0"
+version = "0.2.0"
 description = "Atomic swaps between Haruhi (HRH) and Bitcoin: hash time-locked, peer to peer, run by each side on their own machine."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
 dependencies = [
-    "haruhi-wallet @ git+https://github.com/haruhi-io/haruhi-wallet@v0.5.0",
+    "haruhi-wallet @ git+https://github.com/haruhi-io/haruhi-wallet@v0.7.0",
     "embit==0.8.0",
     "httpx>=0.27.0",
     "pydantic>=2.9.0",
